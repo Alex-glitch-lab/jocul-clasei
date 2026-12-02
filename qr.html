@@ -10,7 +10,9 @@ h1{font-size:44px;margin:0} #qr{padding:18px;background:#fff} p{font-size:18px;m
 <p id="u"></p>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
-const URL_JOC = "https://alex-glitch-lab.github.io/jocul-clasei/";
+const Q = new URLSearchParams(location.search);
+const URL_JOC = "https://alex-glitch-lab.github.io/jocul-clasei/" + (Q.get('p') || '');  // qr.html?p=detectiv.html&t=Fișa detectivului
+if (Q.get('t')) document.querySelector('h1').textContent = '📱 ' + Q.get('t');
 new QRCode(document.getElementById('qr'), {text: URL_JOC, width: 420, height: 420, correctLevel: QRCode.CorrectLevel.M});
 document.getElementById('u').textContent = URL_JOC;
 </script></body></html>

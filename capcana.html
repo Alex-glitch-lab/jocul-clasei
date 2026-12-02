@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Capcana</title>
+<style>
+  :root{--ink:#1e293b}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;position:fixed;top:0;left:0;right:0;bottom:0;background:#111;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+  #feed{position:fixed;top:0;left:0;right:0;bottom:0;overflow-y:scroll;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  #feed.withNav{bottom:64px}
+  .card{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:70px 28px 40px;gap:18px;position:relative}
+  .card .em{font-size:110px;line-height:1}
+  .card .em.bob{animation:bob 1.6s ease-in-out infinite}
+  @keyframes bob{50%{transform:translateY(-14px) rotate(-4deg)}}
+  .card .tx{font-size:25px;font-weight:700;line-height:1.3;max-width:440px;text-shadow:0 2px 6px rgba(0,0,0,.25)}
+  .card .ans{font-size:23px;opacity:0;transition:opacity .5s;background:rgba(255,255,255,.2);padding:8px 16px;border-radius:12px}
+  .card .ans.show{opacity:1}
+  .card .prog{position:absolute;top:56px;left:20px;right:20px;height:5px;background:rgba(255,255,255,.3);border-radius:3px;overflow:hidden}
+  .card .prog i{display:block;height:100%;width:0;background:#fff}
+  .endcard{background:#0f766e}
+  #top{position:fixed;top:0;left:0;right:0;z-index:3;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;font-weight:800;font-size:19px;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+  #top .r{display:flex;gap:12px;align-items:center}
+  #exit{pointer-events:auto;font:inherit;background:none;border:0;color:rgba(255,255,255,.35);font-size:11px;font-weight:400;padding:4px}
+  #gata{position:fixed;right:16px;bottom:20px;z-index:4;font:inherit;font-size:22px;font-weight:800;color:#0f172a;background:#fff;border:0;border-radius:16px;padding:12px 22px;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+  #feed.withNav ~ #gata{bottom:80px}
+  #nav{position:fixed;left:0;right:0;bottom:0;height:64px;z-index:3;background:#000;display:flex;justify-content:space-around;align-items:center;font-size:28px;padding-bottom:env(safe-area-inset-bottom)}
+  #nav button{position:relative;background:none;border:0;font-size:28px;padding:6px 14px}
+  #nav .dot{position:absolute;top:0;right:4px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#ef4444;color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
+  #toast{position:fixed;left:12px;right:12px;top:-120px;z-index:6;background:#fff;color:var(--ink);border-radius:16px;padding:14px 16px;font-size:18px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);transition:top .35s;display:flex;gap:10px;align-items:center}
+  #toast.show{top:calc(56px + env(safe-area-inset-top))}
+  #toast small{display:block;font-size:12px;color:#64748b;font-weight:400}
+  .overlay{position:fixed;top:0;left:0;right:0;bottom:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:26px;gap:16px;background:rgba(15,23,42,.94)}
+  .overlay .big{font-size:84px;line-height:1}
+  .overlay h2{font-size:30px;margin:0}
+  .overlay p{font-size:20px;margin:0;line-height:1.4;max-width:420px}
+  .btn{font:inherit;font-size:22px;font-weight:800;color:#fff;background:#f97316;border:0;border-radius:16px;padding:14px 30px;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+  .btn.white{background:#fff;color:#0f172a}
+  .tiny{font:inherit;background:none;border:0;color:rgba(255,255,255,.4);font-size:13px;text-decoration:underline;padding:6px}
+  .hidden{display:none!important}
+  #err{position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#b91c1c;color:#fff;font:14px/1.3 monospace;padding:10px;border-radius:8px}
+  #ver{position:fixed;left:8px;bottom:4px;font-size:11px;opacity:.4;z-index:9}
+</style>
+</head>
+<body>
+<div id="err" class="hidden"></div>
+<div id="feed"></div>
+<div id="top"><span id="name"></span><span class="r"><span id="streak" class="hidden"></span><span id="seen">👀 0</span><button id="exit">ieșire</button></span></div>
+<button id="gata" class="hidden">✋ Gata</button>
+<nav id="nav" class="hidden"></nav>
+<div id="toast"><span id="toastEm" style="font-size:30px"></span><span><small id="toastApp"></small><span id="toastTx"></span></span></div>
+
+<div id="start" class="overlay">
+  <div class="big">📱</div>
+  <h2 id="startName"></h2>
+  <p>Glisează în sus ca să vezi cartonașe cu lucruri interesante.</p>
+  <button class="btn" id="go">Începe ▶</button>
+</div>
+<div id="stay" class="overlay hidden">
+  <div class="big">😢</div>
+  <h2>Sigur pleci?</h2>
+  <p id="stayTx"></p>
+  <button class="btn" id="stayYes">Rămân! 😊</button>
+  <button class="tiny" id="stayNo">da, plec</button>
+</div>
+<div id="pause" class="overlay hidden">
+  <div class="big">☕</div>
+  <h2 id="pauseTitle"></h2>
+  <p>Ochii tăi merită o pauză. Faci una?</p>
+  <button class="btn white" id="pauseYes">Da, gata ✋</button>
+  <button class="tiny" id="pauseNo">încă puțin</button>
+</div>
+<div id="end" class="overlay hidden">
+  <div class="big">📵</div>
+  <h2 id="endTitle"></h2>
+  <p id="endTime"></p>
+  <p id="endTricks"></p>
+  <p><b>Pune telefonul jos</b> și spune-i colegului câte ai văzut.</p>
+</div>
+<div id="ver">v1</div>
+
+<script>
+window.onerror = function (msg, src, line) { var b = document.getElementById('err'); b.textContent = 'Eroare: ' + msg + ' (linia ' + line + ')'; b.classList.remove('hidden'); };
+// ======== SETĂRILE APLICAȚIEI — copiii votează, noi schimbăm aici ========
+const CAPCANA = {
+  nume: 'Capcana',
+  // ---- TRUCURILE (true = pornit, false = oprit) ----
+  scrollFaraFund: true,   // 📜 cartonașele nu se termină niciodată
+  pornesteSingur: true,   // ▶️ trece singur la următorul cartonaș
+  bulinaRosie:    true,   // 🔴 buline roșii cu numere care tot cresc
+  teCheamaInapoi: true,   // 🔔 mesaje: „Nu pleca! Urmează ceva super!"
+  seria:          true,   // 🔥 seria + „Sigur pleci? Îți pierzi seria!"
+  // ---- VERSIUNEA CINSTITĂ ----
+  butonGata:      false,  // ✋ un buton mare „Gata" mereu la vedere
+  capat:          10,     // câte cartonașe are, dacă scrollFaraFund e oprit
+  pauzaDupa:      0,      // după câte cartonașe întreabă „Faci o pauză?" (0 = niciodată)
+  secunde:        4,      // cât stă un cartonaș, dacă pornesteSingur e pornit
+};
+// =========================================================================
+// Rezervă, fără să schimbăm fișierul: capcana.html?cinstit=1  sau  capcana.html?seria=0&butonGata=1
+(function () {
+  const q = new URLSearchParams(location.search);
+  if (q.get('cinstit') === '1') Object.assign(CAPCANA, { scrollFaraFund: false, pornesteSingur: false, bulinaRosie: false, teCheamaInapoi: false, seria: false, butonGata: true, pauzaDupa: 5, nume: 'Varianta cinstită' });
+  for (const k in CAPCANA) if (q.has(k)) { const v = q.get(k); CAPCANA[k] = typeof CAPCANA[k] === 'boolean' ? v === '1' || v === 'true' : typeof CAPCANA[k] === 'number' ? Number(v) : v; }
+})();
+const CONTINUT = [
+  { e: '🐙', t: 'Caracatița are trei inimi.' },
+  { e: '🦒', t: 'Limba girafei e închisă la culoare și lungă de aproape jumătate de metru.' },
+  { e: '🐝', t: 'Albinele dansează ca să le arate celorlalte albine unde sunt florile.' },
+  { e: '🦈', t: 'Rechinii existau pe Pământ înaintea dinozaurilor.' },
+  { e: '🍯', t: 'Mierea pusă bine într-un borcan închis aproape că nu se strică niciodată.' },
+  { e: '🐨', t: 'Koala doarme cam 18–20 de ore pe zi.' },
+  { e: '🦩', t: 'Flamingii sunt roz din cauza mâncării lor.' },
+  { e: '🐫', t: 'Cocoașa cămilei e plină de grăsime, nu de apă.' },
+  { e: '🐬', t: 'Delfinii dorm cu o jumătate de creier, iar cealaltă jumătate stă de pază.' },
+  { e: '🦉', t: 'Bufnița își poate întoarce capul aproape de jur-împrejur.' },
+  { e: '🐢', t: 'Unele broaște țestoase trăiesc mai mult de 100 de ani.' },
+  { e: '🦋', t: 'Fluturii simt gustul mâncării cu picioarele.' },
+  { e: '🐜', t: 'O furnică poate căra ceva mult mai greu decât ea însăși.' },
+  { e: '🐳', t: 'Balena albastră e cel mai mare animal care a trăit vreodată.' },
+  { e: '🦔', t: 'Ariciul se face ghem când se sperie.' },
+  { e: '🐈', t: 'Pisicile dorm cam 12–16 ore pe zi.' },
+  { e: '🐕', t: 'Nasul fiecărui câine e unic, ca amprenta ta.' },
+  { e: '🐧', t: 'Pinguinii nu pot zbura, dar înoată foarte repede.' },
+  { e: '🌙', t: 'Pe Lună nu bate vântul, așa că urmele astronauților sunt probabil încă acolo.' },
+  { e: '🐘', t: 'Elefantul își folosește trompa ca nas, ca mână și ca furtun de apă.' },
+  { e: '🐼', t: 'Ursul panda mănâncă bambus aproape toată ziua.' },
+  { e: '🪥', t: 'Ghicitoare: Ce are dinți, dar nu mușcă?', r: 'Pieptenele! 🪮' },
+  { e: '🧺', t: 'Ghicitoare: Ce se udă când te șterge?', r: 'Prosopul! 🧻' },
+  { e: '🍾', t: 'Ghicitoare: Ce are gât, dar n-are cap?', r: 'Sticla! 🍼' },
+  { e: '⏰', t: 'Ghicitoare: Ce merge mereu, dar n-are picioare?', r: 'Ceasul! ⌚' },
+  { e: '🥚', t: 'Ghicitoare: Ce trebuie spart ca să-l poți folosi?', r: 'Oul! 🍳' },
+];
+const MESAJE = [
+  ['👀', 'Nu pleca! Următorul e cel mai tare!'],
+  ['🎁', 'Ai primit o surpriză! Mai uită-te puțin.'],
+  ['⭐', 'Doar încă unul…'],
+  ['😮', 'Nu-ți vine să crezi ce urmează!'],
+  ['🔥', 'Toți prietenii tăi sunt încă aici!'],
+];
+const CULORI = ['#7c3aed', '#db2777', '#0891b2', '#ea580c', '#16a34a', '#2563eb', '#ca8a04', '#9333ea', '#0d9488', '#e11d48'];
+
+const $ = id => document.getElementById(id);
+const C = CAPCANA;
+const feed = $('feed');
+let made = 0, seen = 0, cur = 0, streak = 0, t0 = 0, running = false, ended = false;
+let order = [], autoTimer = null, nextPause = C.pauzaDupa;
+
+function shuffled() { const a = CONTINUT.map((_, i) => i); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function nextItem() { if (!order.length) order = shuffled(); return CONTINUT[order.pop()]; }
+
+function addCards(n) {
+  for (let k = 0; k < n; k++) {
+    if (!C.scrollFaraFund && made >= C.capat) break;
+    const it = nextItem();
+    const d = document.createElement('div');
+    d.className = 'card';
+    d.style.background = CULORI[made % CULORI.length];
+    d.innerHTML = `<div class="prog"><i></i></div><div class="em bob">${it.e}</div><div class="tx">${it.t}</div>` + (it.r ? `<div class="ans">${it.r}</div>` : '');
+    if (!C.pornesteSingur) d.querySelector('.prog').remove();
+    feed.appendChild(d);
+    made++;
+  }
+  if (!C.scrollFaraFund && made >= C.capat && !$('endcard')) {
+    const d = document.createElement('div');
+    d.className = 'card endcard'; d.id = 'endcard';
+    d.innerHTML = '<div class="em">🎉</div><div class="tx">Ai ajuns la capăt!<br>Asta e tot pentru azi.</div><button class="btn white" id="endBtn">Gata ✋</button>';
+    feed.appendChild(d);
+    $('endBtn').addEventListener('click', finish);
+  }
+}
+
+function onScroll() {
+  if (!running) return;
+  const h = feed.clientHeight;
+  const i = Math.round(feed.scrollTop / h);
+  if (i === cur) return;
+  cur = i;
+  enterCard();
+}
+function enterCard() {
+  const cards = feed.children, card = cards[cur];
+  if (!card) return;
+  if (card.id !== 'endcard' && cur + 1 > seen) {
+    seen = cur + 1;
+    $('seen').textContent = '👀 ' + seen;
+    if (C.seria && Math.floor(seen / 3) > streak) { streak = Math.floor(seen / 3); showStreak(); }
+  }
+  const ans = card.querySelector('.ans');
+  if (ans) setTimeout(() => ans.classList.add('show'), 2000);
+  if (C.scrollFaraFund && cur > made - 4) addCards(10);
+  if (C.pauzaDupa > 0 && seen >= nextPause && card.id !== 'endcard') { nextPause += C.pauzaDupa; showPause(); return; }
+  startAuto(card);
+}
+function startAuto(card) {
+  clearTimeout(autoTimer);
+  if (!C.pornesteSingur || !running || card.id === 'endcard') return;
+  const bar = card.querySelector('.prog i');
+  if (bar) { bar.style.transition = 'none'; bar.style.width = '0'; bar.offsetWidth; bar.style.transition = `width ${C.secunde}s linear`; bar.style.width = '100%'; }
+  autoTimer = setTimeout(() => { if (running) feed.scrollTo({ top: (cur + 1) * feed.clientHeight, behavior: 'smooth' }); }, C.secunde * 1000);
+}
+
+function showStreak() {
+  $('streak').textContent = '🔥 ' + streak;
+  $('streak').classList.remove('hidden');
+}
+
+// 🔴 bulinele roșii
+const NAV = ['🏠', '💬', '🔔', '👤'];
+const dots = [];
+function setupNav() {
+  feed.classList.add('withNav');
+  $('nav').classList.remove('hidden');
+  NAV.forEach((em, i) => {
+    const b = document.createElement('button');
+    b.innerHTML = em + '<span class="dot hidden"></span>';
+    const dot = b.querySelector('.dot'); dots.push({ dot, n: 0 });
+    b.addEventListener('click', () => { dots[i].n = 0; dot.classList.add('hidden'); toast('😉', 'Nimic important aici. Bulina a fost doar ca să apeși!'); });
+    $('nav').appendChild(b);
+  });
+  setInterval(() => {
+    if (!running) return;
+    const d = dots[1 + Math.floor(Math.random() * 3)];
+    d.n += 1 + Math.floor(Math.random() * 3);
+    d.dot.textContent = d.n > 9 ? '9+' : d.n; d.dot.classList.remove('hidden');
+  }, 5000);
+}
+
+// 🔔 mesajele care te cheamă înapoi
+let toastTimer = null;
+function toast(em, tx) {
+  $('toastEm').textContent = em; $('toastTx').textContent = tx; $('toastApp').textContent = C.nume + ' · acum';
+  $('toast').classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 3200);
+}
+function setupNotif() {
+  let k = 0;
+  const one = () => { if (running) { const m = MESAJE[k++ % MESAJE.length]; toast(m[0], m[1]); } };
+  setTimeout(() => { one(); setInterval(one, 12000); }, 8000);
+}
+
+function showPause() {
+  clearTimeout(autoTimer);
+  $('pauseTitle').textContent = `Ai văzut ${seen} cartonașe.`;
+  $('pause').classList.remove('hidden');
+}
+$('pauseYes').addEventListener('click', finish);
+$('pauseNo').addEventListener('click', () => { $('pause').classList.add('hidden'); startAuto(feed.children[cur]); });
+
+function tryExit() {
+  if (C.seria) {
+    $('stayTx').textContent = (streak > 0 ? `Îți pierzi seria de 🔥 ${streak}!` : 'Abia ai început!') + ' Și urmează ceva super…';
+    $('stay').classList.remove('hidden');
+  } else finish();
+}
+$('exit').addEventListener('click', tryExit);
+$('gata').addEventListener('click', tryExit);
+$('stayYes').addEventListener('click', () => $('stay').classList.add('hidden'));
+$('stayNo').addEventListener('click', finish);
+
+function finish() {
+  if (ended) return;
+  ended = true; running = false; clearTimeout(autoTimer);
+  const s = Math.round((performance.now() - t0) / 1000);
+  $('endTitle').textContent = `Ai văzut ${seen} cartonașe.`;
+  $('endTime').textContent = `Ai stat ${Math.floor(s / 60)} min și ${s % 60} secunde.`;
+  const on = [[C.scrollFaraFund, '📜'], [C.pornesteSingur, '▶️'], [C.bulinaRosie, '🔴'], [C.teCheamaInapoi, '🔔'], [C.seria, '🔥']].filter(x => x[0]).map(x => x[1]);
+  $('endTricks').textContent = on.length ? `Trucuri în aplicația asta: ${on.join(' ')}` : 'Aplicația asta n-a avut niciun truc. 👍';
+  ['stay', 'pause'].forEach(id => $(id).classList.add('hidden'));
+  $('end').classList.remove('hidden');
+}
+
+function start() {
+  if (running || ended) return;
+  running = true; t0 = performance.now();
+  $('start').classList.add('hidden');
+  cur = 0; enterCard();
+  if (C.teCheamaInapoi) setupNotif();
+}
+$('go').addEventListener('click', start);
+
+// pregătire
+document.title = C.nume; $('name').textContent = C.nume; $('startName').textContent = C.nume;
+if (C.butonGata) { $('gata').classList.remove('hidden'); $('exit').classList.add('hidden'); }
+if (C.bulinaRosie) setupNav();
+addCards(C.scrollFaraFund ? 10 : C.capat);
+feed.addEventListener('scroll', onScroll, { passive: true });
+</script>
+</body>
+</html>
