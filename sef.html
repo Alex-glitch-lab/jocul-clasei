@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Prinde gremlinul</title>
+<style>
+  :root { --sus:#a5f3fc; --jos:#fde68a; --ink:#1e293b; --btn:#f97316; }
+  html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  body{background:linear-gradient(var(--sus),var(--jos))}
+  #hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-size:22px;font-weight:800;z-index:1}
+  #gata{font-size:18px;padding:8px 16px;background:#16a34a}
+  #grid{position:fixed;left:0;right:0;top:64px;bottom:20px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:10px;padding:10px}
+  .hole{background:rgba(0,0,0,.12);border-radius:50%;width:100%;aspect-ratio:1;align-self:center;display:flex;align-items:center;justify-content:center;overflow:hidden;line-height:1}
+  .hole span{font-size:min(17vw,11vh);transform:scale(0);transition:transform .12s ease-out}
+  .hole.up span{transform:scale(1)}
+  .hole.hit span{transform:scale(1.3);opacity:.3;transition:all .2s}
+  .screen{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:14px;background:rgba(255,255,255,.92)}
+  .screen h1{font-size:34px;margin:0}
+  .screen p{font-size:20px;margin:0;max-width:420px;line-height:1.35}
+  .big{font-size:64px}
+  button{font:inherit;font-size:24px;font-weight:800;color:#fff;background:var(--btn);border:0;border-radius:16px;padding:14px 34px;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+  button:disabled{background:#94a3b8}
+  .hidden{display:none!important}
+  #err{position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#b91c1c;color:#fff;font:14px/1.3 monospace;padding:10px;border-radius:8px;white-space:pre-wrap}
+  #ver{position:fixed;right:8px;bottom:2px;font-size:12px;opacity:.5;z-index:3}
+</style>
+</head>
+<body>
+<div id="err" class="hidden"></div>
+<div id="ver">v1</div>
+<div id="hud"><span id="score">⭐ 0</span><span id="ceas"></span><button id="gata">✋ Gata</button></div>
+<div id="grid"></div>
+
+<div id="start" class="screen">
+  <div class="big" id="startEmoji"></div>
+  <h1 id="title"></h1>
+  <p id="howto"></p>
+  <p id="facut"></p>
+  <button id="go">Start!</button>
+</div>
+
+<div id="end" class="screen hidden">
+  <div class="big">🏁</div>
+  <h1 id="endTitle">Gata jocul!</h1>
+  <p id="final"></p>
+  <p id="mesaj"></p>
+  <button id="again">Încă o dată</button>
+</div>
+
+<script>
+window.onerror = function (msg, src, line) { var b = document.getElementById('err'); b.textContent = 'Eroare: ' + msg + ' (linia ' + line + ')'; b.classList.remove('hidden'); };
+
+// ======== SETĂRILE JOCULUI — aici schimbăm ce aleg copiii ========
+const SEF = {
+  titlu:      "Prinde gremlinul!",
+  facutDe:    "Clasa a III-a",
+  apasa:      ["👾"],          // pe ce apăsăm (+1 punct)
+  nuApasa:    ["🐱"],          // pe ce NU apăsăm (-1 punct)
+  bonus:      "⭐",            // rar: +3 puncte
+  culoareSus: "#a5f3fc",
+  culoareJos: "#fde68a",
+  viteza:     1.0,             // 1 = normal, 2 = foarte repede
+
+  // Regulile șefului (le alegem noi, nu aplicația):
+  secunde:    60,              // jocul se oprește singur după atâtea secunde
+  arataCeas:  true,            // vezi mereu cât timp mai e
+  butonGata:  true,            // butonul ✋ Gata e mereu pe ecran
+  pauza:      0,               // secunde de așteptat până poți juca iar (0 = deloc)
+  mesajFinal: "Bravo! Acum pune telefonul jos 😄",
+};
+// ================================================================
+
+const $ = id => document.getElementById(id);
+const grid = $('grid'), holes = [];
+let score = 0, left = 0, running = false, tick = null, popT = null;
+
+function setup() {
+  document.title = SEF.titlu;
+  $('title').textContent = SEF.titlu;
+  $('startEmoji').textContent = SEF.apasa[0];
+  $('howto').innerHTML = `Apasă pe ${SEF.apasa.join(' ')} · nu apăsa pe ${SEF.nuApasa.join(' ')}<br>Jocul durează ${durata(SEF.secunde)}.`;
+  $('facut').textContent = 'Un joc făcut de ' + SEF.facutDe + ' 🛠️';
+  document.documentElement.style.setProperty('--sus', SEF.culoareSus);
+  document.documentElement.style.setProperty('--jos', SEF.culoareJos);
+  $('gata').classList.toggle('hidden', !SEF.butonGata);
+  $('ceas').classList.toggle('hidden', !SEF.arataCeas);
+  for (let i = 0; i < 12; i++) {
+    const h = document.createElement('div'); h.className = 'hole';
+    const s = document.createElement('span'); h.appendChild(s);
+    h.addEventListener('touchstart', e => { e.preventDefault(); hit(i); }, { passive: false });
+    h.addEventListener('mousedown', () => hit(i));
+    grid.appendChild(h); holes.push({ el: h, sp: s, kind: null, t: null });
+  }
+}
+// „1 minut”, „90 de secunde”, „30 de secunde”, „1 secundă”
+// Numere în română: 1 punct · 0 / 2–19 puncte · 20+ (și 100, 200…) de puncte
+function numar(n, unu, multe) {
+  const a = Math.abs(n) % 100;
+  if (Math.abs(n) === 1) return n + ' ' + unu;
+  return n + (a >= 20 || (a === 0 && n !== 0) ? ' de ' : ' ') + multe;
+}
+function durata(s) {
+  return s % 60 === 0 ? numar(s / 60, 'minut', 'minute') : numar(s, 'secundă', 'secunde');
+}
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+function pop() {
+  if (!running) return;
+  const free = holes.filter(h => !h.kind);
+  if (free.length) {
+    const h = pick(free), r = Math.random();
+    h.kind = r < 0.06 ? 'bonus' : r < 0.32 ? 'nu' : 'da';
+    h.sp.textContent = h.kind === 'bonus' ? SEF.bonus : h.kind === 'nu' ? pick(SEF.nuApasa) : pick(SEF.apasa);
+    h.el.classList.remove('hit'); h.el.classList.add('up');
+    h.t = setTimeout(() => down(h), 1100 / SEF.viteza);
+  }
+  popT = setTimeout(pop, (450 + Math.random() * 350) / SEF.viteza);
+}
+function down(h) { clearTimeout(h.t); h.el.classList.remove('up', 'hit'); h.kind = null; }
+function hit(i) {
+  const h = holes[i];
+  if (!running || !h.kind) return;
+  score += h.kind === 'da' ? 1 : h.kind === 'bonus' ? 3 : -1;
+  if (h.kind === 'nu' && navigator.vibrate) navigator.vibrate(100);
+  h.kind = null; clearTimeout(h.t); h.el.classList.add('hit');
+  h.t = setTimeout(() => down(h), 200);
+  hud();
+}
+function hud() {
+  $('score').textContent = '⭐ ' + score;
+  $('ceas').textContent = '⏱️ ' + left;
+}
+function start() {
+  if (running) return;
+  score = 0; left = SEF.secunde; running = true;
+  holes.forEach(down);
+  $('start').classList.add('hidden'); $('end').classList.add('hidden');
+  hud(); pop();
+  tick = setInterval(() => { left--; hud(); if (left <= 0) end(false); }, 1000);
+}
+function end(byGata) {
+  if (!running) return;
+  running = false; clearInterval(tick); clearTimeout(popT); holes.forEach(down);
+  $('endTitle').textContent = byGata ? 'Te-ai oprit singur! 👑' : 'Gata jocul!';
+  $('final').textContent = `Ai strâns ${numar(score, 'punct', 'puncte')}!`;
+  $('mesaj').textContent = SEF.mesajFinal;
+  $('end').classList.remove('hidden');
+  const b = $('again');
+  if (SEF.pauza > 0) {
+    let p = SEF.pauza; b.disabled = true; b.textContent = `Pauză: ${p}`;
+    const pt = setInterval(() => { p--; b.textContent = `Pauză: ${p}`; if (p <= 0) { clearInterval(pt); b.disabled = false; b.textContent = 'Încă o dată'; } }, 1000);
+  } else { b.disabled = false; b.textContent = 'Încă o dată'; }
+}
+// Pe iPhone pornim la atingere (touchend), nu așteptăm click-ul.
+function tap(el, fn) {
+  el.addEventListener('touchend', e => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false });
+  el.addEventListener('click', fn);
+}
+tap($('go'), start); tap($('again'), () => { if (!$('again').disabled) start(); }); tap($('gata'), () => end(true));
+setup(); hud();
+</script>
+</body>
+</html>
